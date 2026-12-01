@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { CartLine } from '../cart/cartStorage'
-import type { Filters, Option, Page } from './api'
+import type { Filters, Option } from './api'
 import { DiscountAnnouncement } from './DiscountAnnouncement'
 import { ProductCard } from './ProductCard'
-import { useRequest } from './useRequest'
+import { useCatalogPages } from './useCatalogPages'
 
 const filterKeys = { categoryId: 'categoryIds', subcategoryId: 'subcategoryIds', sizeId: 'sizeIds' } as const
 type FilterKey = keyof typeof filterKeys
@@ -29,11 +29,20 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
   const [params, setParams] = useSearchParams()
   const [categorySearch, setCategorySearch] = useState('')
   const [menuId, setMenuId] = useState<number>()
+  const [showBackToTop, setShowBackToTop] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const navigation = useRef<HTMLElement>(null)
   const drawer = useRef<HTMLDialogElement>(null)
   const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 700px)').matches)
+
+  useEffect(() => {
+    const update = () => setShowBackToTop(window.scrollY > 400)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
 
   useEffect(() => {
     const viewport = window.matchMedia('(max-width: 700px)')
@@ -80,7 +89,22 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
   const sale = params.get('onSale') === 'true'
   const activeCategory = filters?.categories.find(option => categories.length === 1 && categories.includes(String(option.id)))
   const openCategory = filters?.categories.find(option => option.id === menuId)
-  const { data, error } = useRequest<Page>('/products?' + params)
+  const { data, failed, pending, hasMore, more, loadMore, rememberPosition } = useCatalogPages(params.toString())
+  const resultsSection = useRef<HTMLElement>(null)
+  const loadButton = useRef<HTMLButtonElement>(null)
+  const [loadButtonFocused, setLoadButtonFocused] = useState(false)
+  const previousData = useRef(data)
+  useLayoutEffect(() => {
+    const previous = previousData.current
+    previousData.current = data
+    if (!data || data === previous || document.activeElement !== loadButton.current) return
+
+    const cards = resultsSection.current?.querySelectorAll<HTMLAnchorElement>('.product-card > a')
+    const nextCard = cards?.[previous?.items.length ?? 0]
+    if (nextCard) nextCard.focus()
+    else if (!hasMore) resultsSection.current?.focus()
+  }, [data, hasMore])
+
 
   function positionMenu() {
     if (!trigger.current || !navigation.current) return
@@ -249,7 +273,7 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
         </>}
       </div>
     </nav>
-    <h1 className="visually-hidden">{activeCategory?.name ?? 'Catálogo'}</h1>
+    <h1 ref={heading} tabIndex={-1} className="visually-hidden">{activeCategory?.name ?? 'Catálogo'}</h1>
     {isMobile && <dialog id="catalog-filters" ref={drawer} className="mobile-filter-drawer"
       aria-labelledby="mobile-filter-title" onCancel={event => {
         event.preventDefault()
@@ -283,19 +307,33 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
           <option value="">Más recientes</option><option value="priceAsc">Menor precio</option><option value="priceDesc">Mayor precio</option>
         </select></label>
       </div>
-      <section className="catalog-results" aria-label="Prendas">
-        {error ? <p role="alert">No pudimos cargar las prendas. <button onClick={() => window.location.reload()}>Reintentar</button></p>
-          : !data ? <p role="status">Cargando prendas…</p>
-          : data.items.length ? <div className="products">{data.items.map(product =>
-            <ProductCard key={product.id} product={product} catalog={'?' + params} add={add} sizeIds={sizes} onSale={sale} />
-          )}</div> : <p>No hay prendas con estos filtros.</p>}
-        {data && (data.page > 1 || data.totalCount > data.pageSize) && <nav className="pagination" aria-label="Páginas">
-          <button disabled={data.page <= 1} onClick={() => update({ page: String(data.page - 1) })}>Anterior</button>
-          <span>Página {data.page}</span>
-          <button disabled={data.page * data.pageSize >= data.totalCount}
-            onClick={() => update({ page: String(data.page + 1) })}>Siguiente</button>
-        </nav>}
+      <section ref={resultsSection} tabIndex={-1} className="catalog-results" aria-label="Prendas">
+        {data?.items.length ? <div className="products">{data.items.map(product =>
+          <ProductCard key={product.id} product={product} catalog={'?' + params} add={add} sizeIds={sizes}
+            onSale={sale} onOpen={rememberPosition} />
+        )}</div> : data && <p>No hay prendas con estos filtros.</p>}
+        {(hasMore || pending || failed || loadButtonFocused) && <div className="catalog-load-more" ref={more}>
+          {failed && <p role="alert">No pudimos cargar {data ? 'más prendas' : 'las prendas'}.</p>}
+          <button ref={loadButton} type="button" aria-disabled={Boolean(pending || (!hasMore && !failed))}
+            onFocus={() => setLoadButtonFocused(true)} onBlur={() => setLoadButtonFocused(false)} onClick={loadMore}>
+            {pending ? (data ? 'Cargando más prendas…' : 'Cargando prendas…') : failed ? 'Reintentar' : 'Cargar más'}
+          </button>
+          <span className="visually-hidden" role="status">
+            {pending ? (data ? 'Cargando más prendas…' : 'Cargando prendas…') : ''}
+          </span>
+        </div>}
       </section>
     </div>
+    {showBackToTop && <button className="catalog-back-to-top primary" type="button"
+      aria-label="Volver al inicio" title="Volver al inicio" onClick={() => {
+        heading.current?.focus({ preventScroll: true })
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        window.scrollTo({ top: 0, behavior: reducedMotion ? 'instant' : 'smooth' })
+      }}>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 19V5m-6 6 6-6 6 6" />
+      </svg>
+    </button>}
   </>
 }

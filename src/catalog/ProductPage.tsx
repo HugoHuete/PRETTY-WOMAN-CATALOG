@@ -7,7 +7,9 @@ import { ContactActions } from './ContactActions'
 import { productInquiryMessage, shareUrl } from './contactLinks'
 import type { CartLine } from '../cart/cartStorage'
 
-export function ProductPage({ add, catalogHref }: { add: (line: CartLine) => string; catalogHref: string }) {
+export function ProductPage({ add, catalogHref, catalogFrom }: {
+  add: (line: CartLine) => string; catalogHref: string; catalogFrom?: string
+}) {
   const { productId } = useParams()
   const { data, error } = useRequest<Detail>('/products/' + encodeURIComponent(productId ?? ''))
   const [colorId, setColorId] = useState<number>()
@@ -47,7 +49,7 @@ export function ProductPage({ add, catalogHref }: { add: (line: CartLine) => str
   }
 
   return <>
-    <Link className="back product-back" to={catalogHref}>← Volver al catálogo</Link>
+    <Link className="back product-back" to={catalogHref} state={{ catalogFrom }}>← Volver al catálogo</Link>
     {error ? <p role="alert">{error instanceof ApiError && error.status === 404 ? 'No encontramos esta prenda.' : 'No pudimos cargar esta prenda.'}</p>
       : !data ? <p role="status">Cargando prenda…</p> : <div className="product-detail">
         <section aria-label="Fotos de la prenda">

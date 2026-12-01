@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import type { CartLine } from '../cart/cartStorage'
 import type { Product } from './api'
 import { DiscountBadge, Price } from './Price'
 import { QuickAdd } from './QuickAdd'
 import { productInquiryMessage, shareUrl, whatsAppUrl } from './contactLinks'
 
-export function ProductCard({ product, catalog, add, sizeIds, onSale }: {
-  product: Product; catalog: string; add: (line: CartLine) => string; sizeIds: string[]; onSale: boolean
+export function ProductCard({ product, catalog, add, sizeIds, onSale, onOpen }: {
+  product: Product; catalog: string; add: (line: CartLine) => string; sizeIds: string[]; onSale: boolean; onOpen: () => void
 }) {
+  const { key: catalogKey } = useLocation()
   const [quickAddOpen, setQuickAddOpen] = useState(false)
   const [colorId, setColorId] = useState<number>()
   const [previewIndex, setPreviewIndex] = useState<number>()
@@ -31,7 +32,9 @@ export function ProductCard({ product, catalog, add, sizeIds, onSale }: {
   }, [previewing, pictures.length])
 
   return <article className="product-card">
-    <Link to={'/prendas/' + product.id} state={{ catalog }}>
+    <Link to={'/prendas/' + product.id} state={{ catalog, catalogKey }} onClick={event => {
+      if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) onOpen()
+    }}>
       <div className="card-photo" onPointerEnter={event => {
         if (event.pointerType !== 'mouse' || pictures.length < 2 ||
           window.matchMedia('(prefers-reduced-motion: reduce)').matches) return

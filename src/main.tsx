@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation, useMatch, useParams } from 'react-router-dom'
 import type { Filters } from './catalog/api'
@@ -10,9 +10,14 @@ import { SharedSelectionPage } from './cart/SharedSelectionPage'
 import { readCart, saveCart, type CartLine } from './cart/cartStorage'
 import './styles.css'
 
-function ProductRoute({ add, catalogHref }: { add: (line: CartLine) => string; catalogHref: string }) {
+function ProductRoute({ add, catalogHref, catalogFrom }: {
+  add: (line: CartLine) => string; catalogHref: string; catalogFrom?: string
+}) {
   const { productId } = useParams()
-  return <ProductPage key={productId} add={add} catalogHref={catalogHref} />
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [productId])
+  return <ProductPage key={productId} add={add} catalogHref={catalogHref} catalogFrom={catalogFrom} />
 }
 
 function App() {
@@ -20,6 +25,7 @@ function App() {
   const productRoute = useMatch('/prendas/:productId')
   const cartRoute = useMatch('/carrito')
   const catalogHref = '/' + (typeof state?.catalog === 'string' && state.catalog.startsWith('?') ? state.catalog : '')
+  const catalogFrom = typeof state?.catalogKey === 'string' ? state.catalogKey : undefined
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const filtersButton = useRef<HTMLButtonElement>(null)
   useEffect(() => setMobileFiltersOpen(false), [pathname])
@@ -54,7 +60,7 @@ function App() {
         </svg>
       </button>}
       {(cartRoute || productRoute) && <Link className="mobile-catalog-back button"
-        to={productRoute ? catalogHref : '/'} aria-label="Volver al catálogo">
+        to={productRoute ? catalogHref : '/'} state={productRoute ? { catalogFrom } : undefined} aria-label="Volver al catálogo">
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
           stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
           <path d="M19 12H5m7 7-7-7 7-7" />
@@ -76,7 +82,7 @@ function App() {
       <Routes>
         <Route path="/" element={<CatalogPage filters={filters} add={add} mobileFiltersOpen={mobileFiltersOpen}
           closeMobileFilters={closeMobileFilters} />} />
-        <Route path="/prendas/:productId" element={<ProductRoute add={add} catalogHref={catalogHref} />} />
+        <Route path="/prendas/:productId" element={<ProductRoute add={add} catalogHref={catalogHref} catalogFrom={catalogFrom} />} />
         <Route path="/carrito" element={<CartPage lines={cart} clear={() => setCart([])}
           change={(id, quantity, maxQuantity) => setCart(current => current.map(line => line.variantId === id ? { ...line, quantity, maxQuantity } : line))}
           remove={id => setCart(current => current.filter(line => line.variantId !== id))} />} />
