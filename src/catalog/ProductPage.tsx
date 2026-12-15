@@ -19,16 +19,16 @@ export function ProductPage({ add, catalogHref, catalogFrom }: {
   const [photo, setPhoto] = useState(0)
   const variants = data?.variants ?? []
   const available = variants.filter(item => item.maxQuantity > 0)
-  const colors = new Map(variants.map(item => [item.presentationId, item.presentation]))
-  const sizes = new Map(variants.map(item => [item.sizeId, item.size]))
-  const availableColors = new Set(available.map(item => item.presentationId))
-  const selectedColorId = colorId ?? (availableColors.size === 1 ? available[0].presentationId : undefined)
+  const colors = new Map(available.map(item => [item.presentationId, item.presentation]))
+  const sizes = new Map(variants.filter(item => colors.has(item.presentationId)).map(item => [item.sizeId, item.size]))
+  const selectedColorId = colorId ?? (colors.size === 1 ? available[0].presentationId : undefined)
   const prices = available.filter(item => selectedColorId === undefined || item.presentationId === selectedColorId)
   const availableSizes = new Set(prices.map(item => item.sizeId))
   const selectedSizeId = sizeId ?? (availableSizes.size === 1 ? prices[0].sizeId : undefined)
   const variant = prices.find(item => item.presentationId === selectedColorId && item.sizeId === selectedSizeId)
-  const visiblePictures = (data?.images ?? []).filter(image => selectedColorId === undefined ||
-    image.presentationId === selectedColorId || (colors.size === 1 && image.presentationId === null))
+  const visiblePictures = (data?.images ?? []).filter(image => image.presentationId === null
+    ? selectedColorId === undefined || colors.size === 1
+    : colors.has(image.presentationId) && (selectedColorId === undefined || image.presentationId === selectedColorId))
   const picturesByPresentation = new Map<number | null, Detail['images']>()
   for (const image of visiblePictures) {
     const group = picturesByPresentation.get(image.presentationId)
@@ -77,7 +77,7 @@ export function ProductPage({ add, catalogHref, catalogFrom }: {
               {(colors.size > 1 || [...colors.values()].some(Boolean)) && <fieldset className="variant-options">
                 <legend>Color</legend>
                 {[...colors].map(([id, color]) => <button key={id} type="button"
-                  aria-pressed={id === selectedColorId} disabled={!availableColors.has(id)}
+                  aria-pressed={id === selectedColorId}
                   onClick={() => selectColor(id)}>{color || 'Sin color especificado'}</button>)}
               </fieldset>}
               <fieldset className="variant-options">
