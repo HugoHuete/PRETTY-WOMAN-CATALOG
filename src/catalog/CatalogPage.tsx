@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { CartLine } from '../cart/cartStorage'
-import type { Filters, Option } from './api'
+import { useRequest } from './useRequest'
+import type { Filters, Option, Product } from './api'
 import { DiscountAnnouncement } from './DiscountAnnouncement'
 import { ProductCard } from './ProductCard'
 import { useCatalogPages } from './useCatalogPages'
@@ -87,6 +88,8 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
   }) ?? []
   const sort = params.get('sort') ?? ''
   const sale = params.get('onSale') === 'true'
+  const [showFullCollection, setShowFullCollection] = useState(false)
+  const { data: collection } = useRequest<Product[]>('/new-collection')
   const activeCategory = filters?.categories.find(option => categories.length === 1 && categories.includes(String(option.id)))
   const openCategory = filters?.categories.find(option => option.id === menuId)
   const { data, failed, pending, hasMore, more, loadMore, rememberPosition } = useCatalogPages(params.toString())
@@ -295,6 +298,19 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
         </div>
       </div>
     </dialog>}
+    {!!collection?.length && !params.size && <section className="new-collection" aria-labelledby="new-collection-heading">
+      <h2 id="new-collection-heading">Nueva colección</h2>
+      <div className="products">{(showFullCollection ? collection : collection.slice(0, 4)).map(product => {
+        const presentationId = product.colors?.[0]?.id
+        return <ProductCard key={presentationId ?? product.id} product={product} presentationId={presentationId}
+          catalog={'?' + params} add={add} sizeIds={[]} onSale={false} onOpen={rememberPosition} />
+      })}</div>
+      {collection.length > 4 && <button type="button" className="button"
+        aria-expanded={showFullCollection} onClick={() => {
+          if (showFullCollection) document.getElementById('new-collection-heading')?.scrollIntoView()
+          setShowFullCollection(!showFullCollection)
+        }}>{showFullCollection ? 'Ver menos' : 'Ver toda la colección'}</button>}
+    </section>}
     <div className="catalog-layout">
       {!isMobile && <details className="filters" open>
         <summary>Filtros</summary>

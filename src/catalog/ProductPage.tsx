@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, type Detail } from './api'
 import { useRequest } from './useRequest'
 import { Price } from './Price'
@@ -11,6 +11,8 @@ export function ProductPage({ add, catalogHref, catalogFrom }: {
   add: (line: CartLine) => string; catalogHref: string; catalogFrom?: string
 }) {
   const { productId } = useParams()
+  const [params] = useSearchParams()
+  const linkedPresentation = Number(params.get('presentacion'))
   const { data, error } = useRequest<Detail>('/products/' + encodeURIComponent(productId ?? ''))
   const [colorId, setColorId] = useState<number>()
   const [sizeId, setSizeId] = useState<number>()
@@ -21,7 +23,7 @@ export function ProductPage({ add, catalogHref, catalogFrom }: {
   const available = variants.filter(item => item.maxQuantity > 0)
   const colors = new Map(available.map(item => [item.presentationId, item.presentation]))
   const sizes = new Map(variants.filter(item => colors.has(item.presentationId)).map(item => [item.sizeId, item.size]))
-  const selectedColorId = colorId ?? (colors.size === 1 ? available[0].presentationId : undefined)
+  const selectedColorId = colorId ?? (colors.has(linkedPresentation) ? linkedPresentation : colors.size === 1 ? available[0].presentationId : undefined)
   const prices = available.filter(item => selectedColorId === undefined || item.presentationId === selectedColorId)
   const availableSizes = new Set(prices.map(item => item.sizeId))
   const selectedSizeId = sizeId ?? (availableSizes.size === 1 ? prices[0].sizeId : undefined)
@@ -36,6 +38,8 @@ export function ProductPage({ add, catalogHref, catalogFrom }: {
     else picturesByPresentation.set(image.presentationId, [image])
   }
   const pictures = [...picturesByPresentation.values()].flat()
+  if (pictures.length === 0 && selectedColorId === linkedPresentation)
+    pictures.push(...(data?.images ?? []).filter(image => image.presentationId === null))
   const selectedPhoto = pictures[photo]
   const cheapest = [...prices].sort((a, b) => a.finalPrice - b.finalPrice)[0]
   const amount = Number(quantity)

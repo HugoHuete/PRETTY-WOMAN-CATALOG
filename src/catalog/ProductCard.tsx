@@ -6,8 +6,8 @@ import { DiscountBadge, Price } from './Price'
 import { QuickAdd } from './QuickAdd'
 import { productInquiryMessage, shareUrl, whatsAppUrl } from './contactLinks'
 
-export function ProductCard({ product, catalog, add, sizeIds, onSale, onOpen }: {
-  product: Product; catalog: string; add: (line: CartLine) => string; sizeIds: string[]; onSale: boolean; onOpen: () => void
+export function ProductCard({ product, catalog, add, sizeIds, onSale, onOpen, presentationId }: {
+  presentationId?: number; product: Product; catalog: string; add: (line: CartLine) => string; sizeIds: string[]; onSale: boolean; onOpen: () => void
 }) {
   const { key: catalogKey } = useLocation()
   const [quickAddOpen, setQuickAddOpen] = useState(false)
@@ -17,10 +17,10 @@ export function ProductCard({ product, catalog, add, sizeIds, onSale, onOpen }: 
   const namedColors = colors.filter((option): option is typeof option & { name: string } => option.name !== null)
   const pictures = colors.filter(option => option.imageUrl)
   const cover = product.imageUrl ? pictures.find(option => option.imageUrl === product.imageUrl) : undefined
-  const selected = colors.find(option => option.id === colorId) ?? cover
+  const selected = colors.find(option => option.id === colorId) ?? colors.find(option => option.id === presentationId) ?? cover
   const preview = previewIndex === undefined ? undefined : pictures[previewIndex]
   const color = preview ?? selected
-  const photo = color ? color.imageUrl : product.imageUrl
+  const photo = presentationId === undefined && color ? color.imageUrl : product.imageUrl
   const previewing = previewIndex !== undefined
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export function ProductCard({ product, catalog, add, sizeIds, onSale, onOpen }: 
   }, [previewing, pictures.length])
 
   return <article className="product-card">
-    <Link to={'/prendas/' + product.id} state={{ catalog, catalogKey }} onClick={event => {
+    <Link to={'/prendas/' + product.id + (presentationId === undefined ? '' : '?presentacion=' + presentationId)} state={{ catalog, catalogKey }} onClick={event => {
       if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) onOpen()
     }}>
       <div className="card-photo" onPointerEnter={event => {
