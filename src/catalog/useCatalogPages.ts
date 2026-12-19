@@ -46,8 +46,9 @@ export function useCatalogPages(query: string) {
     params.set('page', String(pending))
     const init = { signal: controller.signal }
     const collection = params.get('collection') === 'new'
+    params.delete('collection')
     const response = collection
-      ? request<Product[]>('/new-collection', init).then(items => ({
+      ? request<Product[]>('/new-collection?' + params, init).then(items => ({
         items, totalCount: items.length, page: 1, pageSize: Math.max(1, items.length),
       }))
       : request<Page>('/products?' + params, init)

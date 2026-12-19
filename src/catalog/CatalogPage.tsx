@@ -168,12 +168,12 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
   function chooseCategory(id: number, subcategoryId = '') {
     trigger.current?.focus()
     setMenuId(undefined)
-    update({ categoryId: String(id), subcategoryId, matchAnyCategory: '', collection: '' })
+    update({ categoryId: String(id), subcategoryId, matchAnyCategory: '' })
   }
 
   function toggleCollection() {
     setMenuId(undefined)
-    setParams(collection ? {} : { collection: 'new' })
+    update({ collection: collection ? '' : 'new' })
   }
 
   const filterOptions = <>
@@ -223,7 +223,7 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
   </>
   const clearFilters = <button className="clear-filters" type="button" onClick={() => {
     setCategorySearch('')
-    setParams(sort ? { sort } : {})
+    update({ categoryId: '', subcategoryId: '', sizeId: '', matchAnyCategory: '', onSale: '' })
   }}>Limpiar filtros</button>
 
   return <>
@@ -284,7 +284,7 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
       </div>
     </nav>
     <h1 ref={heading} tabIndex={-1} className="visually-hidden">{collection ? 'Nueva colección' : activeCategory?.name ?? 'Catálogo'}</h1>
-    {isMobile && !collection && <dialog id="catalog-filters" ref={drawer} className="mobile-filter-drawer"
+    {isMobile && <dialog id="catalog-filters" ref={drawer} className="mobile-filter-drawer"
       aria-labelledby="mobile-filter-title" onCancel={event => {
         event.preventDefault()
         closeMobileFilters()
@@ -305,27 +305,25 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
         </div>
       </div>
     </dialog>}
-    <div className={collection ? 'catalog-layout collection-layout' : 'catalog-layout'}>
-      {!collection && <>
-        {!isMobile && <details className="filters" open>
-          <summary>Filtros</summary>
-          {filterOptions}
-          {clearFilters}
-        </details>}
-        <div className="sort">
-          <span role="status">{data ? data.totalCount + (data.totalCount === 1 ? ' prenda' : ' prendas') : ''}</span>
-          <label>Ordenar por <select value={sort} onChange={event => update({ sort: event.target.value })}>
-            <option value="">Más recientes</option><option value="priceAsc">Menor precio</option><option value="priceDesc">Mayor precio</option>
-          </select></label>
-        </div>
-      </>}
+    <div className="catalog-layout">
+      {!isMobile && <details className="filters" open>
+        <summary>Filtros</summary>
+        {filterOptions}
+        {clearFilters}
+      </details>}
+      <div className="sort">
+        <span role="status">{data ? data.totalCount + (data.totalCount === 1 ? ' prenda' : ' prendas') : ''}</span>
+        <label>Ordenar por <select value={sort} onChange={event => update({ sort: event.target.value })}>
+          <option value="">{collection ? "Orden de la colección" : "Más recientes"}</option><option value="priceAsc">Menor precio</option><option value="priceDesc">Mayor precio</option>
+        </select></label>
+      </div>
       <section ref={resultsSection} tabIndex={-1} className="catalog-results" aria-label={collection ? "Nueva colección" : "Prendas"}>
         {data?.items.length ? <div className="products">{data.items.map(product => {
           const presentationId = collection ? product.colors?.[0]?.id : undefined
           return <ProductCard key={presentationId ?? product.id} product={product} presentationId={presentationId}
-            catalog={'?' + params} add={add} sizeIds={collection ? [] : sizes}
-            onSale={!collection && sale} onOpen={rememberPosition} />
-        })}</div> : data && <p>{collection ? 'Por ahora no hay prendas disponibles en la nueva colección.' : 'No hay prendas con estos filtros.'}</p>}
+            catalog={'?' + params} add={add} sizeIds={sizes}
+            onSale={sale} onOpen={rememberPosition} />
+        })}</div> : data && <p>{collection ? 'No hay prendas de la nueva colección con estos filtros.' : 'No hay prendas con estos filtros.'}</p>}
         {(hasMore || pending || failed || loadButtonFocused) && <div className="catalog-load-more" ref={more}>
           {failed && <p role="alert">No pudimos cargar {data ? 'más prendas' : 'las prendas'}.</p>}
           <button ref={loadButton} type="button" aria-disabled={Boolean(pending || (!hasMore && !failed))}

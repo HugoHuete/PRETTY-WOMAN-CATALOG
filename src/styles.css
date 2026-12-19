@@ -409,5 +409,3 @@ body:has(.mobile-filter-drawer[open]){overflow:hidden}
 .discount-announcement time{font-weight:650}
 .discount-announcement form{display:flex;flex-wrap:wrap;gap:8px}
 .discount-announcement button{flex:1 0 auto;min-height:44px}
-
-.catalog-layout.collection-layout{display:block}
