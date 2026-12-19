@@ -21,14 +21,15 @@ function ProductRoute({ add, catalogHref, catalogFrom }: {
 }
 
 function App() {
-  const { pathname, state } = useLocation()
+  const { pathname, search, state } = useLocation()
+  const collection = new URLSearchParams(search).get('collection') === 'new'
   const productRoute = useMatch('/prendas/:productId')
   const cartRoute = useMatch('/carrito')
   const catalogHref = '/' + (typeof state?.catalog === 'string' && state.catalog.startsWith('?') ? state.catalog : '')
   const catalogFrom = typeof state?.catalogKey === 'string' ? state.catalogKey : undefined
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const filtersButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => setMobileFiltersOpen(false), [pathname])
+  useEffect(() => setMobileFiltersOpen(false), [pathname, collection])
 
   const closeMobileFilters = useCallback(() => {
     setMobileFiltersOpen(false)
@@ -51,7 +52,7 @@ function App() {
 
   return <>
     <header className="masthead">
-      {pathname === '/' && <button ref={filtersButton} className="mobile-filters-button" type="button"
+      {pathname === '/' && !collection && <button ref={filtersButton} className="mobile-filters-button" type="button"
         aria-label={mobileFiltersOpen ? 'Cerrar filtros' : 'Abrir filtros'} aria-expanded={mobileFiltersOpen}
         aria-controls="catalog-filters" aria-haspopup="dialog" onClick={() => setMobileFiltersOpen(open => !open)}>
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
-import { request, type Page } from './api'
+import { request, type Page, type Product } from './api'
 
 function initialResults(query: string) {
   const page = Number(new URLSearchParams(query).get('page'))
@@ -44,8 +44,19 @@ export function useCatalogPages(query: string) {
     const controller = new AbortController()
     const params = new URLSearchParams(query)
     params.set('page', String(pending))
-    request<Page>('/products?' + params, { signal: controller.signal }).then(page => {
+    const init = { signal: controller.signal }
+    const collection = params.get('collection') === 'new'
+    const response = collection
+      ? request<Product[]>('/new-collection', init).then(items => ({
+        items, totalCount: items.length, page: 1, pageSize: Math.max(1, items.length),
+      }))
+      : request<Page>('/products?' + params, init)
+    response.then(page => {
       if (controller.signal.aborted) return
+      if (collection) {
+        setResults(current => ({ ...current, data: page, pending: 0, failed: false }))
+        return
+      }
       const items = new Map(data?.items.map(product => [product.id, product]))
       for (const product of page.items) items.set(product.id, product)
       setResults(current => ({ ...current, data: { ...page, items: [...items.values()] }, pending: 0, failed: false }))
