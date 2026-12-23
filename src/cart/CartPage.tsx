@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, createSelection, request, type Detail, type SelectionConflict } from '../catalog/api'
+import { WhatsAppIcon } from '../catalog/ProductActionIcons'
 import { DiscountBadge, Price } from '../catalog/Price'
 import { money, shareUrl, whatsAppUrl } from '../catalog/contactLinks'
 import { saveSelection, selectionAttempt, type CartLine } from './cartStorage'
@@ -139,7 +140,10 @@ export function CartPage({ lines, change, remove, clear }: {
         if (window.confirm('¿Quieres quitar todas las prendas del carrito?')) clear()
       }}>Vaciar carrito</button>}
     </div>
-    {!lines.length ? <p>Tu carrito está vacío.</p> : <div className="cart-layout">
+    {!lines.length ? <div className="cart-empty">
+      <p>Tu carrito está vacío.</p>
+      <Link className="button primary" to="/">Explorar catálogo</Link>
+    </div> : <div className="cart-layout">
       <div>
         <ul className="cart-items cart-editable">{pricedLines.map(({ line, variant }) => {
           const detail = details[line.productId]
@@ -160,8 +164,9 @@ export function CartPage({ lines, change, remove, clear }: {
               <Link to={'/prendas/' + line.productId} className="cart-product-link">
                 {imageUrl ? <img src={imageUrl} alt="" loading="lazy" /> : <span className="cart-no-photo" aria-hidden="true">Sin foto</span>}
                 <span className="cart-product-info">
-                  <strong>{label}</strong>
-                  <span className="cart-mobile-variant">Talla {line.size}{line.presentation && ` · ${line.presentation}`}</span>
+                  <strong>{line.name || label}</strong>
+                  {code !== undefined && line.name && <span className="cart-item-code">{label}</span>}
+                  <span className="cart-variant-description">Talla {line.size}{line.presentation && ` · ${line.presentation}`}</span>
                   <span className="cart-unit-price">
                     <span>Por unidad</span>
                     <Price original={originalPrice} final={unitPrice} />
@@ -171,8 +176,6 @@ export function CartPage({ lines, change, remove, clear }: {
               </Link>
               {max < line.quantity && <small className="notice">{max ? 'Quedan ' + max + ' unidades.' : 'Variante agotada.'}</small>}
             </div>
-            <div className="cart-attribute cart-variant"><span>Talla</span>{line.size}</div>
-            <div className="cart-attribute cart-variant"><span>Color</span>{line.presentation || '—'}</div>
             <label>Cantidad<input aria-label={`Cantidad de ${label}, talla ${line.size}`} type="number" min="1" max={Math.max(1, max)} value={line.quantity}
               disabled={busy || max === 0} onChange={event => {
                 const quantity = Number(event.target.value)
@@ -192,18 +195,20 @@ export function CartPage({ lines, change, remove, clear }: {
           </li>
         })}</ul>
         {priceCheckFailed && <p className="notice" role="status">Algunos precios no se pudieron verificar y pueden haber cambiado.</p>}
-        <p className="cart-estimated-total">
+      </div>
+      <aside className="cart-consult" aria-labelledby="cart-summary-title">
+        <h2 id="cart-summary-title">Resumen del carrito</h2>
+        <div className="cart-estimated-total">
           <span>Total estimado</span>
           <strong>{money(total)}</strong>
-        </p>
-      </div>
-      <aside className="consult cart-consult" aria-label="Consulta por WhatsApp">
-        <p>Consultar por WhatsApp no reserva las prendas.</p>
+        </div>
         {stockConflict && <p role="alert">Ajusta las cantidades marcadas para continuar.</p>}
         {error && <p role="alert">{error}</p>}
         <button className="primary" type="button" disabled={busy} onClick={consultOnWhatsApp}>
+          <WhatsAppIcon />
           {busy ? 'Preparando consulta…' : 'Consultar por WhatsApp'}
         </button>
+        <p className="cart-consult-note">Consultar por WhatsApp no reserva las prendas.</p>
       </aside>
     </div>}
   </>
