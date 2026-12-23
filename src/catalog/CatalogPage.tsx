@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { CartLine } from '../cart/cartStorage'
 import type { Filters, Option } from './api'
@@ -23,10 +23,14 @@ function CheckOptions({ options, selected, toggle }: {
   </label>)
 }
 
-export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilters }: {
-  filters?: Filters; add: (line: CartLine) => string; mobileFiltersOpen: boolean; closeMobileFilters: () => void
+export function CatalogPage({ filters, add }: {
+  filters?: Filters; add: (line: CartLine) => string
 }) {
   const [params, setParams] = useSearchParams()
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+  const filtersButton = useRef<HTMLButtonElement>(null)
+  const sortSelect = useRef<HTMLSelectElement>(null)
+  const closeMobileFilters = useCallback(() => setMobileFiltersOpen(false), [])
   const [categorySearch, setCategorySearch] = useState('')
   const [menuId, setMenuId] = useState<number>()
   const [showBackToTop, setShowBackToTop] = useState(false)
@@ -59,7 +63,10 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
       return
     }
     if (mobileFiltersOpen && !panel.open) panel.showModal()
-    if (!mobileFiltersOpen && panel.open) panel.close()
+    if (!mobileFiltersOpen && panel.open) {
+      panel.close()
+      filtersButton.current?.focus()
+    }
   }, [isMobile, mobileFiltersOpen, closeMobileFilters])
 
   function selections(key: FilterKey) {
@@ -91,6 +98,8 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
   const activeCategory = filters?.categories.find(option => categories.length === 1 && categories.includes(String(option.id)))
   const openCategory = filters?.categories.find(option => option.id === menuId)
   const { data, failed, pending, hasMore, more, loadMore, rememberPosition } = useCatalogPages(params.toString())
+  const initialLoading = Boolean(pending && !data)
+  const loadingMessage = initialLoading ? 'Cargando prendas…' : 'Cargando más prendas…'
   const resultsSection = useRef<HTMLElement>(null)
   const loadButton = useRef<HTMLButtonElement>(null)
   const [loadButtonFocused, setLoadButtonFocused] = useState(false)
@@ -173,8 +182,33 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
 
   function toggleCollection() {
     setMenuId(undefined)
-    update({ collection: collection ? '' : 'new' })
+    if (collection) {
+      update({ collection: '' })
+      return
+    }
+
+    setCategorySearch('')
+    setParams({ collection: 'new' })
   }
+
+  const activeFilters = [
+    ...(filters?.categories ?? []).flatMap(category => {
+      const id = String(category.id)
+      const children = category.subcategories.map(option => String(option.id))
+      if (wholeCategories.includes(id)) {
+        return [{ key: 'category-' + id, name: category.name, remove: () => toggleCategory(id, children) }]
+      }
+      return category.subcategories.filter(option => subcategories.includes(String(option.id))).map(option => ({
+        key: 'subcategory-' + option.id, name: option.name,
+        remove: () => toggleCategory(id, children, String(option.id)),
+      }))
+    }),
+    ...(filters?.sizes ?? []).filter(option => sizes.includes(String(option.id))).map(option => ({
+      key: 'size-' + option.id, name: 'Talla ' + option.name, remove: () => toggle('sizeId', String(option.id)),
+    })),
+    ...(sale ? [{ key: 'sale', name: 'En descuento', remove: () => update({ onSale: '' }) }] : []),
+    ...(collection ? [{ key: 'collection', name: 'Nueva colección', remove: toggleCollection }] : []),
+  ]
 
   const filterOptions = <>
     {filters && <>
@@ -206,20 +240,26 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
         </div>
       </details>
       <details className="filter-group" open={!isMobile}>
-        <summary>Talla{sizes.length > 0 && ` (${sizes.length})`}</summary>
-        <div className="filter-options">
+        <summary>Tallas{sizes.length > 0 && ` (${sizes.length})`}</summary>
+        <div className="size-options">
           {filters.sizeGroups?.length ? filters.sizeGroups.map(group => <fieldset key={group.id}>
             <legend>{group.name}</legend>
-            <CheckOptions options={group.sizes} selected={sizes} toggle={id => toggle('sizeId', id)} />
-          </fieldset>) : <CheckOptions options={filters.sizes} selected={sizes} toggle={id => toggle('sizeId', id)} />}
+            <div className="size-grid">
+              <CheckOptions options={group.sizes} selected={sizes} toggle={id => toggle('sizeId', id)} />
+            </div>
+          </fieldset>) : <div className="size-grid">
+            <CheckOptions options={filters.sizes} selected={sizes} toggle={id => toggle('sizeId', id)} />
+          </div>}
         </div>
       </details>
     </>}
-    <button className="sale-filter" type="button" aria-pressed={sale}
-      onClick={() => update({ onSale: sale ? '' : 'true' })}>Descuentos</button>
-    <button className="sale-filter" type="button" aria-pressed={collection} onClick={toggleCollection}>
-      Nueva colección
-    </button>
+    {!isMobile && <>
+      <button className="sale-filter" type="button" aria-pressed={sale}
+        onClick={() => update({ onSale: sale ? '' : 'true' })}>Descuentos</button>
+      <button className="sale-filter" type="button" aria-pressed={collection} onClick={toggleCollection}>
+        Nueva colección
+      </button>
+    </>}
   </>
   const clearFilters = <button className="clear-filters" type="button" onClick={() => {
     setCategorySearch('')
@@ -263,18 +303,17 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
         </div>
       </div>
       <div id="catalog-subcategories" className="subcategories" ref={menu} hidden={!openCategory}
-        role="group" aria-labelledby="subcategory-title">
+        role="group" aria-label={openCategory ? `Subcategorías de ${openCategory.name}` : undefined}>
         {openCategory && <>
           <div className="subcategory-header">
-            <span id="subcategory-title">{openCategory.name}</span>
+            <button className="subcategory-all" aria-pressed={activeCategory?.id === openCategory.id && !subcategories.length}
+              onClick={() => chooseCategory(openCategory.id)}>Ver todo <span aria-hidden="true">›</span></button>
             <button className="subcategory-close" type="button" aria-label="Cerrar subcategorías"
               onClick={() => {
                 trigger.current?.focus()
                 setMenuId(undefined)
               }}><span aria-hidden="true">×</span></button>
           </div>
-          <button className="subcategory-all" aria-pressed={activeCategory?.id === openCategory.id && !subcategories.length}
-            onClick={() => chooseCategory(openCategory.id)}>Ver todo <span aria-hidden="true">›</span></button>
           <div className="subcategory-options" key={openCategory.id}>
             {openCategory.subcategories.map(option => <button key={option.id}
               aria-pressed={subcategories.includes(String(option.id))}
@@ -305,17 +344,42 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
         </div>
       </div>
     </dialog>}
+    {isMobile && <div className="catalog-mobile-actions" role="group" aria-label="Explorar catálogo">
+      <button ref={filtersButton} type="button" aria-expanded={mobileFiltersOpen}
+        aria-controls="catalog-filters" aria-haspopup="dialog" onClick={() => setMobileFiltersOpen(true)}>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none"
+          stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+          <path d="M3 5h14M5.5 10h9M8 15h4" />
+        </svg>
+        Filtros
+      </button>
+      <button type="button" aria-pressed={collection} onClick={toggleCollection}>Nueva colección</button>
+      <button type="button" aria-pressed={sale} onClick={() => update({
+        categoryId: '', subcategoryId: '', matchAnyCategory: '', onSale: sale ? '' : 'true', collection: '',
+      })}>Descuentos</button>
+    </div>}
     <div className="catalog-layout">
       {!isMobile && <details className="filters" open>
         <summary>Filtros</summary>
         {filterOptions}
         {clearFilters}
       </details>}
-      <div className="sort">
-        <span role="status">{data ? data.totalCount + (data.totalCount === 1 ? ' prenda' : ' prendas') : ''}</span>
-        <label>Ordenar por <select value={sort} onChange={event => update({ sort: event.target.value })}>
-          <option value="">{collection ? "Orden de la colección" : "Más recientes"}</option><option value="priceAsc">Menor precio</option><option value="priceDesc">Mayor precio</option>
-        </select></label>
+      <div className="catalog-toolbar">
+        <div className="sort">
+          <span role="status">{data ? data.totalCount + (data.totalCount === 1 ? ' prenda' : ' prendas') : ''}</span>
+          <label>Ordenar por <select ref={sortSelect} value={sort} onChange={event => update({ sort: event.target.value })}>
+            <option value="">{collection ? "Orden de la colección" : "Más recientes"}</option><option value="priceAsc">Menor precio</option><option value="priceDesc">Mayor precio</option>
+          </select></label>
+        </div>
+        {activeFilters.length > 0 && <div className="catalog-filter-chips" role="group" aria-label="Filtros activos">
+          {activeFilters.map(filter => <button key={filter.key} type="button" aria-label={'Quitar filtro ' + filter.name}
+            onClick={() => {
+              sortSelect.current?.focus({ preventScroll: true })
+              filter.remove()
+            }}>
+            {filter.name}<span aria-hidden="true">×</span>
+          </button>)}
+        </div>}
       </div>
       <section ref={resultsSection} tabIndex={-1} className="catalog-results" aria-label={collection ? "Nueva colección" : "Prendas"}>
         {data?.items.length ? <div className="products">{data.items.map(product => {
@@ -324,15 +388,25 @@ export function CatalogPage({ filters, add, mobileFiltersOpen, closeMobileFilter
             catalog={'?' + params} add={add} sizeIds={sizes}
             onSale={sale} onOpen={rememberPosition} />
         })}</div> : data && <p>{collection ? 'No hay prendas de la nueva colección con estos filtros.' : 'No hay prendas con estos filtros.'}</p>}
+        {initialLoading && !loadButtonFocused && <p className="catalog-loading" aria-hidden="true">{loadingMessage}</p>}
+        {initialLoading && <div className="products catalog-skeleton" aria-hidden="true">
+          {Array.from({ length: 8 }, (_, index) => <div key={index} className="product-card">
+            <div className="skeleton-photo" />
+            <div className="skeleton-code" />
+            <div className="skeleton-price" />
+            <div className="skeleton-sizes" />
+            <div className="card-actions"><div /><div /></div>
+          </div>)}
+        </div>}
+        <span className="visually-hidden" role="status">{pending ? loadingMessage : ''}</span>
         {(hasMore || pending || failed || loadButtonFocused) && <div className="catalog-load-more" ref={more}>
           {failed && <p role="alert">No pudimos cargar {data ? 'más prendas' : 'las prendas'}.</p>}
-          <button ref={loadButton} type="button" aria-disabled={Boolean(pending || (!hasMore && !failed))}
+          {(!initialLoading || loadButtonFocused) && <button ref={loadButton} type="button"
+            className={pending ? 'catalog-loading' : undefined}
+            aria-disabled={Boolean(pending || (!hasMore && !failed))}
             onFocus={() => setLoadButtonFocused(true)} onBlur={() => setLoadButtonFocused(false)} onClick={loadMore}>
-            {pending ? (data ? 'Cargando más prendas…' : 'Cargando prendas…') : failed ? 'Reintentar' : 'Cargar más'}
-          </button>
-          <span className="visually-hidden" role="status">
-            {pending ? (data ? 'Cargando más prendas…' : 'Cargando prendas…') : ''}
-          </span>
+            {pending ? loadingMessage : failed ? 'Reintentar' : 'Cargar más'}
+          </button>}
         </div>}
       </section>
     </div>
