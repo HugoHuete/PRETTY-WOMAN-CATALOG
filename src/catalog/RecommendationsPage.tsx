@@ -21,7 +21,7 @@ function RecommendationsList({ ids, add }: { ids: string[]; add: (line: CartLine
   return <section className="recommendations">
     <header className="recommendations-heading">
       <h1>Prendas para ti</h1>
-      <Link className="back" to="/">Ver todo el catálogo</Link>
+      <Link className="button recommendations-catalog-link" to="/">Ver todo el catálogo</Link>
     </header>
     {error ? <p role="alert">No pudimos cargar esta selección. Intenta recargar la página.</p>
       : !data ? <p role="status">Cargando prendas…</p>
