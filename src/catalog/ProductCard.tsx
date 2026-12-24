@@ -7,10 +7,10 @@ import { DiscountBadge, Price } from './Price'
 import { QuickAdd } from './QuickAdd'
 import { productInquiryMessage, shareUrl, whatsAppUrl } from './contactLinks'
 
-export function ProductCard({ product, catalog, add, sizeIds, onSale, onOpen, presentationId }: {
-  presentationId?: number; product: Product; catalog: string; add: (line: CartLine) => string; sizeIds: string[]; onSale: boolean; onOpen: () => void
+export function ProductCard({ product, catalog, add, sizeIds, onSale, onOpen, presentationId, recommendation = false }: {
+  recommendation?: boolean; presentationId?: number; product: Product; catalog: string; add: (line: CartLine) => string; sizeIds: string[]; onSale: boolean; onOpen?: () => void
 }) {
-  const { key: catalogKey } = useLocation()
+  const { key: catalogKey, pathname, search } = useLocation()
   const [quickAddOpen, setQuickAddOpen] = useState(false)
   const [colorId, setColorId] = useState<number>()
   const [previewIndex, setPreviewIndex] = useState<number>()
@@ -34,8 +34,9 @@ export function ProductCard({ product, catalog, add, sizeIds, onSale, onOpen, pr
   }, [previewing, pictures.length])
 
   return <article className="product-card">
-    <Link to={'/prendas/' + product.id + (presentationId === undefined ? '' : '?presentacion=' + presentationId)} state={{ catalog, catalogKey }} onClick={event => {
-      if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) onOpen()
+    <Link to={'/prendas/' + product.id + (presentationId === undefined ? '' : '?presentacion=' + presentationId + (recommendation ? '&soloPresentacion=true' : ''))}
+      state={recommendation ? { recommendationHref: pathname + search } : { catalog, catalogKey }} onClick={event => {
+      if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) onOpen?.()
     }}>
       <div className="card-photo" onPointerEnter={event => {
         if (event.pointerType !== 'mouse' || pictures.length < 2 ||
@@ -51,7 +52,8 @@ export function ProductCard({ product, catalog, add, sizeIds, onSale, onOpen, pr
     </Link>
     <Price original={product.originalPrice} final={product.finalPrice} range={product.hasPriceRange} />
     {availableSizes.length > 0 && <small>{availableSizes.join(' · ')}</small>}
-    {namedColors.length > 0 && <>
+    {recommendation && color?.name && <small>{color.name}</small>}
+    {!recommendation && namedColors.length > 0 && <>
       <div className="card-colors" role="group" aria-label={`Colores del código ${product.code}`}>
         {namedColors.map(option => {
           const name = option.name
@@ -76,7 +78,7 @@ export function ProductCard({ product, catalog, add, sizeIds, onSale, onOpen, pr
         <CartIcon />
       </button>
     </div>
-    {quickAddOpen && <QuickAdd productId={product.id} code={product.code} colorId={selected?.id}
+    {quickAddOpen && <QuickAdd productId={product.id} code={product.code} colorId={selected?.id} onlyColor={recommendation}
       sizeIds={sizeIds} onSale={onSale} add={add} close={() => setQuickAddOpen(false)} />}
   </article>
 }

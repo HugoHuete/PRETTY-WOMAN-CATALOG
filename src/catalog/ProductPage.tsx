@@ -14,11 +14,12 @@ export function ProductPage({ add, catalogHref, catalogFrom }: {
   const { productId } = useParams()
   const [params] = useSearchParams()
   const linkedPresentation = Number(params.get('presentacion'))
+  const onlyPresentation = params.get('soloPresentacion') === 'true'
   const { data, error } = useRequest<Detail>('/products/' + encodeURIComponent(productId ?? ''))
   const [colorId, setColorId] = useState<number>()
   const [sizeId, setSizeId] = useState<number>()
   const [photo, setPhoto] = useState(0)
-  const variants = data?.variants ?? []
+  const variants = (data?.variants ?? []).filter(item => !onlyPresentation || item.presentationId === linkedPresentation)
   const available = variants.filter(item => item.maxQuantity > 0)
   const colors = new Map(available.map(item => [item.presentationId, item.presentation]))
   const sizes = new Map(variants.filter(item => colors.has(item.presentationId)).map(item => [item.sizeId, item.size]))
@@ -44,7 +45,7 @@ export function ProductPage({ add, catalogHref, catalogFrom }: {
   }
 
   return <>
-    <Link className="back product-back" to={catalogHref} state={{ catalogFrom }}>← Volver al catálogo</Link>
+    <Link className="back product-back" to={catalogHref} state={{ catalogFrom }}>← {catalogHref.startsWith('/recomendaciones?') ? 'Volver a la selección' : 'Volver al catálogo'}</Link>
     {error ? <p role="alert">{error instanceof ApiError && error.status === 404 ? 'No encontramos esta prenda.' : 'No pudimos cargar esta prenda.'}</p>
       : !data ? <p role="status">Cargando prenda…</p> : <div className="product-detail">
         <section className="product-gallery" aria-label="Fotos de la prenda">
@@ -58,7 +59,7 @@ export function ProductPage({ add, catalogHref, catalogFrom }: {
         <section className="product-info">
           <h1>{data.name}</h1>
           <p className="product-code muted">Código {data.code}</p>
-          {data.soldOut ? <><p className="notice">Agotada</p>{inquiry}</> : <>
+          {available.length === 0 ? <><p className="notice">Agotada</p>{inquiry}</> : <>
             {(variant || cheapest) && <Price original={(variant ?? cheapest).originalPrice}
               final={(variant ?? cheapest).finalPrice}
               range={!variant && prices.some(item => item.finalPrice !== cheapest.finalPrice)} />}

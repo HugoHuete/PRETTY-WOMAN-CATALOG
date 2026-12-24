@@ -625,3 +625,7 @@ body:has(.mobile-filter-drawer[open]){overflow:hidden}
   font-weight:650;
   font-size:.85rem;
 }
+
+.recommendations{display:grid;gap:1.25rem}
+.recommendations-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.5rem 1rem;border-bottom:1px solid var(--line);padding-bottom:.85rem}
+.recommendations-heading h1{margin:0}

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation, useMatch, useParams } from 'react-router-dom'
 import type { Filters } from './catalog/api'
 import { CatalogPage } from './catalog/CatalogPage'
+import { RecommendationsPage } from './catalog/RecommendationsPage'
 import { ProductPage } from './catalog/ProductPage'
 import { useRequest } from './catalog/useRequest'
 import { CartDrawer } from './cart/CartDrawer'
@@ -25,7 +26,9 @@ function App() {
   const { state, pathname } = useLocation()
   const productRoute = useMatch('/prendas/:productId')
   const cartRoute = useMatch('/carrito')
-  const catalogHref = '/' + (typeof state?.catalog === 'string' && state.catalog.startsWith('?') ? state.catalog : '')
+  const recommendationHref = typeof state?.recommendationHref === 'string' &&
+    state.recommendationHref.startsWith('/recomendaciones?') ? state.recommendationHref : undefined
+  const catalogHref = recommendationHref ?? '/' + (typeof state?.catalog === 'string' && state.catalog.startsWith('?') ? state.catalog : '')
   const catalogFrom = typeof state?.catalogKey === 'string' ? state.catalogKey : undefined
   const [cart, setCart] = useState(readCart)
   const [lastAddedVariantId, setLastAddedVariantId] = useState<number>()
@@ -80,6 +83,7 @@ function App() {
       <Routes>
         <Route path="/" element={<CatalogPage filters={filters} add={addAndShowCart} />} />
         <Route path="/prendas/:productId" element={<ProductRoute add={addAndShowCart} catalogHref={catalogHref} catalogFrom={catalogFrom} />} />
+        <Route path="/recomendaciones" element={<RecommendationsPage add={addAndShowCart} />} />
         <Route path="/carrito" element={<CartPage lines={cart} clear={() => setCart([])}
           change={changeQuantity}
           remove={id => setCart(current => current.filter(line => line.variantId !== id))} />} />
@@ -88,7 +92,7 @@ function App() {
       </Routes>
     </main>
     {drawer?.pathname === pathname && <CartDrawer lines={cart} message={drawer.message} lastAddedVariantId={lastAddedVariantId}
-      change={changeQuantity} catalogHref={pathname === '/' ? undefined : catalogHref} catalogFrom={catalogFrom} close={() => setDrawer(undefined)} />}
+      change={changeQuantity} catalogHref={pathname === '/' || pathname === '/recomendaciones' ? undefined : catalogHref} catalogFrom={catalogFrom} close={() => setDrawer(undefined)} />}
   </>
 }
 

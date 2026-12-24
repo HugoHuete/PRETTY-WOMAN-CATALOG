@@ -5,10 +5,11 @@ import { CartIcon } from './ProductActionIcons'
 import { Price } from './Price'
 import { useRequest } from './useRequest'
 
-export function QuickAdd({ productId, code, colorId, sizeIds, onSale, add, close }: {
+export function QuickAdd({ productId, code, colorId, onlyColor = false, sizeIds, onSale, add, close }: {
   productId: number
   code: number
   colorId?: number
+  onlyColor?: boolean
   sizeIds: string[]
   onSale: boolean
   add: (line: CartLine) => string
@@ -19,6 +20,7 @@ export function QuickAdd({ productId, code, colorId, sizeIds, onSale, add, close
   const [selectedColor, setSelectedColor] = useState<number>()
   const [selectedSize, setSelectedSize] = useState<number>()
   const variants = data?.variants.filter(item => item.maxQuantity > 0 &&
+    (!onlyColor || item.presentationId === colorId) &&
     (!sizeIds.length || sizeIds.includes(String(item.sizeId))) &&
     (!onSale || item.finalPrice < item.originalPrice)) ?? []
   const colors = new Map(variants.map(item => [item.presentationId, item.presentation]))
